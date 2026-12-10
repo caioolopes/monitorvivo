@@ -192,6 +192,17 @@ export default function ForgotPasswordPage() {
         button.secondary { min-height: 38px; padding: 8px; border: 1px solid #d4d4ce; background: transparent; color: #6f6f69; font-size: 12px; }
         .back-link { display: inline-block; margin-top: 24px; color: #6f6f69; font-size: 12px; text-decoration: none; }
         .back-link:hover { text-decoration: underline; }
+        .recovery-page { position: relative; overflow: hidden; background: radial-gradient(circle at 10% 10%, #fee2e280, transparent 32%), linear-gradient(135deg, #f8fafc, #fff1f2); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        .recovery-page::before { content: ""; position: absolute; width: 360px; height: 360px; right: -120px; bottom: -140px; border-radius: 50%; background: #fecaca66; filter: blur(4px); }
+        .recovery-panel { position: relative; z-index: 1; border: 1px solid #ffffff; border-radius: 26px; background: #ffffffd9; box-shadow: 0 24px 70px #3440541c; backdrop-filter: blur(16px); }
+        .brand { font-family: Georgia, "Times New Roman", serif; font-weight: 600; }
+        h1 { color: #18202f; font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -1px; }
+        .description { color: #667085; }
+        input { border-radius: 12px; border-color: #e4e7ec; background: #fff; }
+        input:focus { border-color: #ef4444; box-shadow: 0 0 0 4px #ef44441c; }
+        button { border-radius: 12px; background: linear-gradient(135deg, #f05252, #dc2626); box-shadow: 0 10px 20px #dc262633; transition: transform .2s ease, box-shadow .2s ease; }
+        button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 26px #dc262644; }
+        button.secondary { background: transparent; box-shadow: none; }
         @media (max-width: 480px) { .recovery-panel { padding: 30px 24px; } .brand { margin-bottom: 40px; } h1 { font-size: 33px; } }
       `}</style>
     </main>

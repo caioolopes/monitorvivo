@@ -341,6 +341,42 @@ export default function HomePage() {
         .dark-theme .theme-switch button { color: #aaa9a3; }
         .dark-theme .theme-switch button.active { background: #333330; color: #fff; }
         @keyframes pulse { 0%, 100% { opacity: .45; transform: scaleY(.7); } 50% { opacity: 1; transform: scaleY(1); } }
+        .auth-shell { --accent: #ef4444; --accent-strong: #dc2626; --ink: #171923; --muted: #667085; position: relative; overflow: hidden; background: #f7f8fc; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        .auth-shell::before { content: ""; position: absolute; width: 560px; height: 560px; top: -280px; left: -160px; border-radius: 50%; background: #ff6b6b18; filter: blur(4px); pointer-events: none; }
+        .intro-panel { position: relative; z-index: 1; border: 0; border-radius: 0 32px 32px 0; background: linear-gradient(145deg, #fff1f1 0%, #fff8f7 48%, #eef4ff 100%); box-shadow: 22px 0 70px #25304b12; }
+        .form-panel { position: relative; z-index: 2; background: #ffffffd9; backdrop-filter: blur(18px); }
+        .brand-mark { width: 48px; height: 48px; border: 0; border-radius: 15px; color: #fff; background: linear-gradient(135deg, #ff6b6b, #dc2626); box-shadow: 0 10px 24px #ef444444; font-family: Georgia, serif; }
+        .theme-switch { border: 1px solid #ffffff99; border-radius: 999px; background: #ffffff99; box-shadow: 0 5px 18px #25304b0d; }
+        .theme-switch button { border-radius: 999px; padding: 8px 12px; }
+        .theme-switch button.active { color: var(--ink); background: #fff; box-shadow: 0 3px 10px #25304b18; }
+        .eyebrow { color: var(--accent-strong); letter-spacing: .16em; }
+        h1, .guest-tool h2, .form-heading h2 { font-family: Georgia, "Times New Roman", serif; }
+        h1 { color: var(--ink); font-weight: 500; letter-spacing: -3px; }
+        .intro-copy, .form-heading > p:last-child { color: var(--muted); }
+        .guest-tool { border: 1px solid #ffffff; border-radius: 22px; background: #ffffffb8; box-shadow: 0 20px 50px #25304b12; backdrop-filter: blur(12px); }
+        .guest-form input, input { border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: inset 0 1px 2px #10182808; }
+        .guest-form button, .submit-button { border-radius: 12px; background: linear-gradient(135deg, #f05252, #dc2626); box-shadow: 0 10px 20px #dc262633; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
+        .guest-form button:hover:not(:disabled), .submit-button:hover:not(:disabled) { background: linear-gradient(135deg, #ff6868, #ef3333); box-shadow: 0 13px 25px #dc262644; transform: translateY(-2px); }
+        .save-hint { color: #667085; }
+        .form-wrap { width: min(100%, 430px); }
+        .form-heading h2 { color: var(--ink); font-weight: 500; letter-spacing: -1.5px; }
+        .register-benefits { border-color: #eaecf0; }
+        .mode-switch { border: 1px solid #eaecf0; border-radius: 14px; background: #f8fafc; }
+        .mode-switch button { border-radius: 10px; }
+        .mode-switch button.active { color: var(--ink); box-shadow: 0 4px 12px #10182812, inset 0 -2px var(--accent); }
+        input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px #ef44441c; }
+        .feedback { border-radius: 12px; }
+        .submit-button { min-height: 54px; }
+        .dark-theme { --ink: #f8fafc; --muted: #aab3c2; background: #0e1117; }
+        .dark-theme::before { background: #ef44441c; }
+        .dark-theme .intro-panel { border-radius: 0 32px 32px 0; background: linear-gradient(145deg, #301b21, #171b2a 70%); box-shadow: 22px 0 70px #00000033; }
+        .dark-theme .form-panel { background: #0e1117e8; }
+        .dark-theme h1, .dark-theme .form-heading h2 { color: var(--ink); }
+        .dark-theme .guest-tool { border-color: #ffffff14; background: #ffffff0a; box-shadow: 0 20px 50px #00000022; }
+        .dark-theme .guest-form input, .dark-theme input { border-color: #303846; background: #161b24; }
+        .dark-theme .theme-switch, .dark-theme .mode-switch { border-color: #ffffff14; background: #ffffff0a; }
+        .dark-theme .theme-switch button.active, .dark-theme .mode-switch button.active { background: #262d3a; color: #fff; }
+        @media (max-width: 820px) { .intro-panel, .dark-theme .intro-panel { border-radius: 0 0 28px 28px; } }
         @media (max-width: 820px) { .auth-shell { display: block; } .intro-panel { min-height: auto; padding: 28px 24px 42px; border-right: 0; border-bottom: 1px solid #262020; } .intro-panel .eyebrow { margin-top: 56px; } h1 { font-size: clamp(45px, 13vw, 72px); } .signal-line { margin-top: 28px; } .form-panel { padding: 48px 24px 60px; } }
         @media (max-width: 460px) { .guest-form { grid-template-columns: 1fr; } .guest-form button { min-height: 42px; } .guest-metrics { gap: 8px; font-size: 10px; } .guest-metrics span + span { padding-left: 8px; } }
       `}</style>

@@ -363,6 +363,42 @@ export default function MonitorsPage() {
         .chart-point { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
         .chart-point.down { fill: var(--text); }
         .chart-empty { color: var(--muted); font: 11px Arial, sans-serif; }
+        .monitor-page { --accent: #ef4444; --accent-dark: #dc2626; --background: #f5f7fb; --surface: #ffffff; --text: #18202f; --muted: #667085; --line: #e5e7eb; position: relative; overflow: hidden; padding-top: 44px; background: radial-gradient(circle at 95% 0%, #fee2e255, transparent 34%), var(--background); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        .monitor-page.dark { --background: #0e1117; --surface: #171c25; --text: #f8fafc; --muted: #aab3c2; --line: #2c3442; background: radial-gradient(circle at 95% 0%, #7f1d1d33, transparent 34%), var(--background); }
+        .monitor-header { position: relative; align-items: center; margin-bottom: 44px; }
+        .monitor-header h1 { color: var(--text); font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -2px; }
+        .monitor-header .subtitle { color: var(--muted); }
+        .header-actions { align-items: center; flex-wrap: wrap; justify-content: end; }
+        .header-actions > button, .theme-switch { border-radius: 999px; }
+        .header-actions > button { padding: 12px 16px; background: var(--surface); box-shadow: 0 5px 16px #1018280b; }
+        .header-actions > button:hover { border-color: var(--accent); color: var(--accent-dark); transform: translateY(-1px); }
+        .theme-switch { padding: 4px; background: var(--surface); box-shadow: 0 5px 16px #1018280b; }
+        .theme-switch button { border-radius: 999px; }
+        .monitor-page .theme-switch button.active { background: var(--accent); box-shadow: 0 6px 14px #ef444433; }
+        .new-monitor { position: sticky; top: 24px; border: 1px solid #ffffff; border-radius: 22px; background: #ffffffcc; box-shadow: 0 20px 50px #34405412; backdrop-filter: blur(14px); }
+        .monitor-page.dark .new-monitor { border-color: #ffffff0d; background: #171c25cc; box-shadow: 0 20px 50px #00000022; }
+        .new-monitor h2, .results-heading h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -1px; }
+        .new-monitor input { border-radius: 12px; background: var(--background); }
+        .primary-action, .delete-action { border-radius: 12px; background: linear-gradient(135deg, #f05252, #dc2626); box-shadow: 0 10px 22px #dc262633; transition: transform .2s ease, box-shadow .2s ease; }
+        .primary-action:hover:not(:disabled), .delete-action:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 26px #dc262644; }
+        .results-section { min-width: 0; }
+        .results-heading { align-items: center; padding: 0 0 18px; }
+        .target-list { gap: 16px; padding-top: 20px; }
+        .target-card { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 12px 30px #3440540b; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+        .target-card:hover { border-color: #fca5a5; box-shadow: 0 18px 38px #34405416; transform: translateY(-2px); }
+        .monitor-page.dark .target-card { box-shadow: 0 14px 32px #00000022; }
+        .target-card-top { align-items: center; }
+        .target-card h3 { color: var(--text); font-weight: 600; letter-spacing: -.3px; }
+        .target-card a { color: var(--accent-dark); }
+        .status-pill { padding: 8px 11px; border-radius: 999px; background: #fff1f2; }
+        .status-pill.up { color: #15803d; background: #ecfdf3; }
+        .status-pill.down { color: #b42318; background: #fff1f2; }
+        .metrics { margin-top: 22px; padding: 13px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+        .metrics b { font-weight: 700; }
+        .stability-chart { border-top: 0; }
+        .dialog-backdrop { backdrop-filter: blur(8px); }
+        .delete-dialog { border: 1px solid var(--line); border-radius: 22px; }
+        @media (max-width: 760px) { .new-monitor { position: static; } .target-card { padding: 20px; } .results-heading { align-items: start; } }
         @media (max-width: 760px) { .monitor-page { padding: 32px 20px 54px; } .monitor-header { display: block; margin-bottom: 38px; } .header-actions { margin-top: 24px; flex-wrap: wrap; } .monitor-layout { display: block; } .new-monitor { margin-bottom: 54px; } .target-card-top { display: block; } .status-pill { display: block; margin-top: 16px; } .target-actions { margin-top: 12px; } }
       `}</style>
     </main>

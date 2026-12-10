@@ -17,8 +17,9 @@
   "scripts": {
     "dev": "npx prisma generate && next dev",
     "dev:db": "docker compose up -d && sleep 3 && npx prisma generate && npx prisma migrate deploy && next dev",
-    "build": "next build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postinstall": "prisma generate",
+    "build": "prisma generate && next build"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
