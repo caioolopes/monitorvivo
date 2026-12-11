@@ -1,7 +1,7 @@
 export class InternalServerError extends Error {
   action: string;
   statusCode: any;
-  constructor({ cause, statusCode }) {
+  constructor({ cause, statusCode }: { cause?: unknown; statusCode?: number } = {}) {
     super("Um erro interno não esperado aconteceu.", {
       cause,
     });
@@ -22,7 +22,7 @@ export class InternalServerError extends Error {
 
 export class ServiceError extends Error {
   [x: string]: any;
-  constructor({ cause, message }) {
+  constructor({ cause, message }: { cause?: unknown; message?: string } = {}) {
     super(message || "Serviço indisponível no momento.", {
       cause,
     });
@@ -43,7 +43,7 @@ export class ServiceError extends Error {
 
 export class ValidationError extends Error {
   [x: string]: any;
-  constructor({ cause, message, action }) {
+  constructor({ cause, message, action }: { cause?: unknown; message?: string; action?: string } = {}) {
     super(message || "Um erro de validação ocorreu.", {
       cause,
     });
@@ -64,7 +64,7 @@ export class ValidationError extends Error {
 
 export class NotFoundError extends Error {
   [x: string]: any;
-  constructor({ cause, message, action }) {
+  constructor({ cause, message, action }: { cause?: unknown; message?: string; action?: string } = {}) {
     super(message || "Não foi possível encontrar este recurso no sistema.", {
       cause,
     });
@@ -85,7 +85,7 @@ export class NotFoundError extends Error {
 }
 export class UnauthorizedError extends Error {
   [x: string]: any;
-  constructor({ cause, message, action }) {
+  constructor({ cause, message, action }: { cause?: unknown; message?: string; action?: string } = {}) {
     super(message || "Usuário não autenticado.", {
       cause,
     });

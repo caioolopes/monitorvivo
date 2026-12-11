@@ -6,9 +6,11 @@ import { createHmac } from "node:crypto";
 // ============================================================================
 function hashCode(code) {
   // HMAC adiciona uma chave secreta da aplicação ao cálculo do SHA-256.
-  // Se o banco for vazado, o atacante não consegue usar rainbow tables ou força bruta
-  // offline para descobrir o código de 6 dígitos sem ter acesso a esta variável secreta.
+  // Em produção, a chave deve ser independente da credencial do banco.
   const secret = process.env.PASSWORD_RESET_SECRET || process.env.DATABASE_URL;
+  if (process.env.NODE_ENV === "production" && !process.env.PASSWORD_RESET_SECRET) {
+    throw new Error("PASSWORD_RESET_SECRET is required in production.");
+  }
   if (!secret) throw new Error("Password reset secret is not configured.");
   
   return createHmac("sha256", secret).update(code).digest("hex");
@@ -22,10 +24,14 @@ async function createForEmail(email, codeHash, expirationMinutes) {
   // Isso evita concorrência (race conditions) entre checar se existe e inserir.
   const results = await database.query({
     text: `
-      WITH target_user AS (
+      WITH request_lock AS (
+        -- Serializa solicitações para o mesmo email durante esta transação.
+        SELECT pg_advisory_xact_lock(hashtextextended(LOWER($1), 0))
+      ), target_user AS (
         -- Localiza o ID do usuário de forma case-insensitive (email em minúsculas)
         SELECT id
         FROM users
+        CROSS JOIN request_lock
         WHERE LOWER(email) = LOWER($1)
       ), recent_request AS (
         -- RATE LIMITING (Anti-Spam / Anti-Flood):
@@ -43,6 +49,7 @@ async function createForEmail(email, codeHash, expirationMinutes) {
       ), created_token AS (
         -- PERSISTÊNCIA DO NOVO TOKEN:
         -- Insere o hash e calcula o expires_at diretamente no relógio do PostgreSQL.
+        INSERT INTO password_reset_tokens (user_id, code_hash, expires_at)
         SELECT id, $2, NOW() + ($3::integer * INTERVAL '1 minute')
         FROM target_user
         WHERE NOT EXISTS (SELECT 1 FROM recent_request)

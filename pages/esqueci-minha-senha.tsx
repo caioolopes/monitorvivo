@@ -11,6 +11,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [feedback, setFeedback] = useState<ApiResponse | null>(null);
@@ -110,14 +111,25 @@ export default function ForgotPasswordPage() {
                 </label>
                 <label>
                   <span>Nova senha</span>
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
-                    minLength={6}
-                    required
-                  />
+                  <div className="password-field">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      minLength={6}
+                      required
+                    />
+                    <button
+                      className="password-toggle"
+                      type="button"
+                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? "◉" : "◌"}
+                    </button>
+                  </div>
                 </label>
               </>
             )}
@@ -149,6 +161,7 @@ export default function ForgotPasswordPage() {
                 onClick={() => {
                   setStep("request");
                   setCode("");
+                  setShowPassword(false);
                   setFeedback(null);
                 }}
               >
@@ -178,6 +191,10 @@ export default function ForgotPasswordPage() {
         h1 { margin: 0 0 12px; font-family: Georgia, serif; font-size: 38px; font-weight: 400; line-height: 1.08; }
         .description { margin: 0 0 28px; color: #777770; font-size: 14px; line-height: 1.6; }
         form { display: grid; gap: 18px; }
+        .password-field { position: relative; }
+        .password-field input { padding-right: 48px; }
+        .password-toggle { position: absolute; top: 50%; right: 8px; min-width: 34px; min-height: 34px; padding: 0; transform: translateY(-50%); border: 0; background: transparent; box-shadow: none; color: #777770; cursor: pointer; font-size: 20px; line-height: 1; }
+        .password-toggle:hover { transform: translateY(-50%); background: transparent; box-shadow: none; color: #e33131; }
         label { display: grid; gap: 8px; }
         label span { color: #777770; font-size: 12px; }
         input { width: 100%; padding: 13px 14px; border: 1px solid #d4d4ce; border-radius: 4px; outline: 0; background: #fafaf8; color: #171717; font: inherit; }
@@ -202,7 +219,9 @@ export default function ForgotPasswordPage() {
         input:focus { border-color: #ef4444; box-shadow: 0 0 0 4px #ef44441c; }
         button { border-radius: 12px; background: linear-gradient(135deg, #f05252, #dc2626); box-shadow: 0 10px 20px #dc262633; transition: transform .2s ease, box-shadow .2s ease; }
         button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 26px #dc262644; }
+        button.password-toggle:hover { transform: translateY(-50%); box-shadow: none; }
         button.secondary { background: transparent; box-shadow: none; }
+        .password-toggle { color: #667085; }
         @media (max-width: 480px) { .recovery-panel { padding: 30px 24px; } .brand { margin-bottom: 40px; } h1 { font-size: 33px; } }
       `}</style>
     </main>

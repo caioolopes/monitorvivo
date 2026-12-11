@@ -75,9 +75,23 @@ Instale as dependências:
 
 
 Configure as variáveis de ambiente:
-Crie um arquivo .env na raiz do projeto com as credenciais do banco:
+Crie um arquivo .env na raiz do projeto com as credenciais do banco e do SMTP:
 
     DATABASE_URL="postgresql://usuario:senha@localhost:5432/alivemonitor?schema=public"
+    EMAIL_SMTP_HOST="localhost"
+    EMAIL_SMTP_PORT="1025"
+    EMAIL_SMTP_SECURE="false"
+    EMAIL_FROM="no-reply@alivemonitor.local"
+
+Para SMTP autenticado, informe também `EMAIL_SMTP_USER` e `EMAIL_SMTP_PASSWORD`.
+As variáveis legadas `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e
+`SMTP_FROM` continuam sendo aceitas.
+
+Em produção na Vercel, use `smtp.gmail.com`, porta `465`,
+`EMAIL_SMTP_SECURE="true"`, o endereço da conta Gmail em `EMAIL_SMTP_USER`,
+uma senha de aplicativo do Google em `EMAIL_SMTP_PASSWORD` e, de preferência,
+o mesmo endereço em `EMAIL_FROM`. Configure também `PASSWORD_RESET_SECRET`
+com um segredo aleatório independente do banco.
 
 
 Inicie o banco de dados via Docker:

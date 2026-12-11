@@ -25,6 +25,7 @@ export default function HomePage() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<ApiError | null>(null);
   const [guestUrl, setGuestUrl] = useState("");
@@ -52,6 +53,7 @@ export default function HomePage() {
 
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode);
+    setShowPassword(false);
     setFeedback(null);
   }
 
@@ -222,7 +224,18 @@ export default function HomePage() {
             </label>
             <label>
               <span>Senha</span>
-              <input type="password" autoComplete={isLogin ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" minLength={6} required />
+              <div className="password-field">
+                <input type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" minLength={6} required />
+                <button
+                  className="password-toggle"
+                  type="button"
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? "◉" : "◌"}
+                </button>
+              </div>
             </label>
 
             {isLogin && <a className="forgot-link" href="/esqueci-minha-senha">Esqueci minha senha</a>}
@@ -300,6 +313,10 @@ export default function HomePage() {
         .mode-switch button { padding: 11px; border: 0; border-radius: 3px; color: #777770; background: transparent; cursor: pointer; font-size: 13px; }
         .mode-switch button.active { background: #fff; color: #262622; box-shadow: 0 1px 5px #00000012, inset 0 -2px #e33131; }
         .auth-form { display: grid; gap: 18px; }
+        .password-field { position: relative; }
+        .password-field input { padding-right: 48px; }
+        .password-toggle { position: absolute; top: 50%; right: 8px; min-width: 34px; min-height: 34px; padding: 0; transform: translateY(-50%); border: 0; background: transparent; box-shadow: none; color: #777770; cursor: pointer; font-size: 20px; line-height: 1; }
+        .password-toggle:hover { transform: translateY(-50%); background: transparent; box-shadow: none; color: #e33131; }
         label { display: grid; gap: 8px; }
         label span { color: #a79d9d; font-size: 12px; }
         input { width: 100%; padding: 14px 15px; border: 1px solid #d4d4ce; border-radius: 4px; outline: 0; background: #fafaf8; color: #171717; transition: border-color .2s, box-shadow .2s; }
@@ -337,6 +354,7 @@ export default function HomePage() {
         .dark-theme .feedback.success { background: #26331d; border-color: #52683b; color: #d8edbd; }
         .dark-theme .feedback span { color: #c9c4bb; }
         .dark-theme .forgot-link { color: #ff7777; }
+        .dark-theme .password-toggle { color: #a7a7a0; }
         .dark-theme .theme-switch { border-color: #454541; background: #181817; }
         .dark-theme .theme-switch button { color: #aaa9a3; }
         .dark-theme .theme-switch button.active { background: #333330; color: #fff; }
@@ -357,6 +375,7 @@ export default function HomePage() {
         .guest-form input, input { border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: inset 0 1px 2px #10182808; }
         .guest-form button, .submit-button { border-radius: 12px; background: linear-gradient(135deg, #f05252, #dc2626); box-shadow: 0 10px 20px #dc262633; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
         .guest-form button:hover:not(:disabled), .submit-button:hover:not(:disabled) { background: linear-gradient(135deg, #ff6868, #ef3333); box-shadow: 0 13px 25px #dc262644; transform: translateY(-2px); }
+        button.password-toggle:hover { transform: translateY(-50%); box-shadow: none; }
         .save-hint { color: #667085; }
         .form-wrap { width: min(100%, 430px); }
         .form-heading h2 { color: var(--ink); font-weight: 500; letter-spacing: -1.5px; }

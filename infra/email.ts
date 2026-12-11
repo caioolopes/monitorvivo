@@ -1,36 +1,51 @@
 import nodemailer from "nodemailer";
 import { ServiceError } from "./errors";
 
-// 1. OBTENÇÃO E VALIDAÇÃO DA CONFIGURAÇÃO
-// Esta função busca as variáveis de ambiente necessárias para conectar ao seu provedor de email (SMTP).
-function getSmtpConfiguration() {
-  // process.env acessa as variáveis isoladas do sistema (geralmente vindas de um arquivo .env).
-  // Isso impede que senhas fiquem expostas no código-fonte.
-  const host = process.env.SMTP_HOST;
-  const port = process.env.SMTP_PORT;
-  const username = process.env.SMTP_USER;
-  const password = process.env.SMTP_PASSWORD;
-  const from = process.env.SMTP_FROM; // Ex: "contato@alivemonitor.com"
-  
-  const configuredValues = [host, port, username, password, from];
+export interface SmtpConfiguration {
+  host: string;
+  port: number;
+  secure: boolean;
+  username?: string;
+  password?: string;
+  from: string;
+}
 
-  // Cenário A: Nenhuma variável foi configurada
-  if (configuredValues.every((value) => !value)) {
-    // Se o sistema estiver em "produção" (rodando para usuários reais), a falta de email é um erro crítico.
+function getEnvironmentValue(...names: string[]) {
+  return names.map((name) => process.env[name]).find(Boolean);
+}
+
+function getBooleanEnvironmentValue(name: string, fallback: boolean) {
+  const value = process.env[name];
+  if (value === undefined || value === "") return fallback;
+  if (value === "true") return true;
+  if (value === "false") return false;
+
+  throw new ServiceError({
+    message: "A configuração de segurança SMTP é inválida.",
+    cause: new Error(`${name} must be either true or false.`),
+  });
+}
+
+/** Reads SMTP settings without exposing credentials to the client bundle. */
+function getSmtpConfiguration(): SmtpConfiguration | null {
+  // EMAIL_SMTP_* is the documented format; SMTP_* remains supported for compatibility.
+  const host = getEnvironmentValue("EMAIL_SMTP_HOST", "SMTP_HOST");
+  const port = getEnvironmentValue("EMAIL_SMTP_PORT", "SMTP_PORT");
+  const username = getEnvironmentValue("EMAIL_SMTP_USER", "SMTP_USER");
+  const password = getEnvironmentValue("EMAIL_SMTP_PASSWORD", "SMTP_PASSWORD");
+  const from = getEnvironmentValue("EMAIL_FROM", "EMAIL_SMTP_FROM", "SMTP_FROM");
+
+  if (!host && !port && !username && !password && !from) {
     if (process.env.NODE_ENV === "production") {
       throw new ServiceError({
         message: "O envio de emails não está configurado.",
         cause: new Error("SMTP configuration is missing."),
       });
     }
-    // Se estiver em "desenvolvimento" (rodando localmente), permite que você programe outras áreas 
-    // sem o app quebrar por falta da configuração de email.
     return null;
   }
 
-  // Cenário B: Configuração parcial
-  // Se você preencheu a senha, mas esqueceu a porta, ele avisa antes de tentar conectar e falhar de forma confusa.
-  if (configuredValues.some((value) => !value)) {
+  if (!host || !port) {
     throw new ServiceError({
       message: "A configuração SMTP está incompleta.",
       cause: new Error("SMTP configuration is incomplete."),
@@ -47,38 +62,83 @@ function getSmtpConfiguration() {
     });
   }
 
-  // Retorna um objeto limpo e validado para ser usado no disparo.
-  return { host, port: portNumber, username, password, from };
+  if ((username && !password) || (!username && password)) {
+    throw new ServiceError({
+      message: "A autenticação SMTP está incompleta.",
+      cause: new Error("SMTP_USER and SMTP_PASSWORD must be configured together."),
+    });
+  }
+
+  const secure = getBooleanEnvironmentValue(
+    "EMAIL_SMTP_SECURE",
+    portNumber === 465,
+  );
+
+  if (portNumber === 465 && !secure) {
+    throw new ServiceError({
+      message: "A porta SMTP 465 exige uma conexão TLS segura.",
+      cause: new Error("SMTP port 465 must use secure TLS."),
+    });
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    if (/^(localhost|127\.0\.0\.1|::1)$/i.test(host)) {
+      throw new ServiceError({
+        message: "O SMTP de produção não pode apontar para um serviço local.",
+        cause: new Error("Local SMTP hosts are not allowed in production."),
+      });
+    }
+
+    if (!username || !password) {
+      throw new ServiceError({
+        message: "A autenticação SMTP é obrigatória em produção.",
+        cause: new Error("SMTP credentials are required in production."),
+      });
+    }
+  }
+
+  // A porta 1025 (MailHog/Mailpit) normalmente não exige autenticação.
+  return {
+    host,
+    port: portNumber,
+    secure,
+    username,
+    password,
+    from: from || username || "no-reply@alivemonitor.local",
+  };
 }
 
 // 2. DISPARO DO EMAIL
 // Função assíncrona que recebe o destinatário, o código gerado pelo seu banco de dados, e as configurações validadas acima.
-async function sendPasswordResetEmail(recipient, code, configuration) {
-  // O "transporter" é o motor do Nodemailer. Ele abre a conexão com provedores como SendGrid, Amazon SES ou Gmail.
+async function sendPasswordResetEmail(
+  recipient: string,
+  code: string,
+  configuration: SmtpConfiguration,
+) {
   const transporter = nodemailer.createTransport({
     host: configuration.host,
     port: configuration.port,
-    // A porta 465 é o padrão da web para conexões implicitamente seguras (SSL/TLS). 
-    // Se for 465, o 'secure' é true. Se for outra (como 587), ele conecta primeiro e negocia segurança depois (STARTTLS).
-    secure: configuration.port === 465,
-    auth: {
-      user: configuration.username,
-      pass: configuration.password,
-    },
+    secure: configuration.secure,
+    ...(configuration.username && configuration.password
+      ? { auth: { user: configuration.username, pass: configuration.password } }
+      : {}),
   });
 
-  // O comando .sendMail efetivamente envia a mensagem. 
-  // O 'await' faz a aplicação pausar aqui até que o provedor responda "Email aceito para envio" ou devolva um erro.
-  await transporter.sendMail({
-    from: configuration.from,
-    to: recipient,
-    subject: "Código para redefinir sua senha do AliveMonitor",
-    text: `Seu código de recuperação de senha é ${code}. Ele expira em 15 minutos. Se você não solicitou esta alteração, ignore esta mensagem.`,
-  });
+  try {
+    await transporter.sendMail({
+      from: configuration.from,
+      to: recipient,
+      subject: "Código para redefinir sua senha do AliveMonitor",
+      text: `Seu código de recuperação de senha é ${code}. Ele expira em 15 minutos. Se você não solicitou esta alteração, ignore esta mensagem.`,
+    });
+  } catch (cause) {
+    throw new ServiceError({
+      message: "Não foi possível enviar o email de recuperação.",
+      cause,
+    });
+  }
 }
 
-// Agrupa as funções no objeto 'email' para que outros arquivos importem de forma legível.
-// Exemplo de uso em outro arquivo: await email.sendPasswordResetEmail(...)
 const email = {
   getSmtpConfiguration,
   sendPasswordResetEmail,

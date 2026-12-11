@@ -5,6 +5,7 @@ import {
   InternalServerError,
   MethodNotAllowedError,
   ValidationError,
+  ServiceError,
   NotFoundError,
   UnauthorizedError,
 } from "../infra/errors";
@@ -17,6 +18,7 @@ function onNoMatchHandler(request, response) {
 function onErrorHandler(error, request, response) {
   if (
     error instanceof ValidationError ||
+    error instanceof ServiceError ||
     error instanceof NotFoundError ||
     error instanceof UnauthorizedError
   ) {

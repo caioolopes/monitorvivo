@@ -1,0 +1,93 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  createTransport: vi.fn(),
+  sendMail: vi.fn().mockResolvedValue({ messageId: "test" }),
+}));
+
+vi.mock("nodemailer", () => ({
+  default: { createTransport: mocks.createTransport },
+}));
+
+import email from "../../infra/email";
+
+describe("configuração SMTP", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it("configura Gmail com TLS e converte porta/secure para os tipos corretos", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("EMAIL_SMTP_HOST", "smtp.gmail.com");
+    vi.stubEnv("EMAIL_SMTP_PORT", "465");
+    vi.stubEnv("EMAIL_SMTP_USER", "conta@gmail.com");
+    vi.stubEnv("EMAIL_SMTP_PASSWORD", "app-password");
+    vi.stubEnv("EMAIL_SMTP_SECURE", "true");
+    vi.stubEnv("EMAIL_FROM", "conta@gmail.com");
+
+    expect(email.getSmtpConfiguration()).toMatchObject({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      username: "conta@gmail.com",
+      from: "conta@gmail.com",
+    });
+  });
+
+  it("não envia credenciais ao frontend e usa autenticação no Nodemailer", async () => {
+    const configuration = {
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      username: "conta@gmail.com",
+      password: "app-password",
+      from: "conta@gmail.com",
+    };
+    mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
+
+    await email.sendPasswordResetEmail("user@example.com", "123456", configuration);
+
+    expect(mocks.createTransport).toHaveBeenCalledWith({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user: "conta@gmail.com", pass: "app-password" },
+    });
+    expect(mocks.sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      from: "conta@gmail.com",
+      to: "user@example.com",
+    }));
+  });
+
+  it("mantém MailDev sem autenticação no desenvolvimento", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("EMAIL_SMTP_HOST", "localhost");
+    vi.stubEnv("EMAIL_SMTP_PORT", "1025");
+    vi.stubEnv("EMAIL_SMTP_USER", "");
+    vi.stubEnv("EMAIL_SMTP_PASSWORD", "");
+    vi.stubEnv("EMAIL_SMTP_SECURE", "false");
+    vi.stubEnv("EMAIL_FROM", "");
+
+    expect(email.getSmtpConfiguration()).toMatchObject({
+      host: "localhost",
+      port: 1025,
+      secure: false,
+      from: "no-reply@alivemonitor.local",
+    });
+  });
+
+  it("rejeita secure inválido e SMTP local em produção", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("EMAIL_SMTP_HOST", "smtp.gmail.com");
+    vi.stubEnv("EMAIL_SMTP_PORT", "465");
+    vi.stubEnv("EMAIL_SMTP_USER", "conta@gmail.com");
+    vi.stubEnv("EMAIL_SMTP_PASSWORD", "app-password");
+    vi.stubEnv("EMAIL_SMTP_SECURE", "not-a-boolean");
+    expect(() => email.getSmtpConfiguration()).toThrow();
+
+    vi.stubEnv("EMAIL_SMTP_SECURE", "true");
+    vi.stubEnv("EMAIL_SMTP_HOST", "localhost");
+    expect(() => email.getSmtpConfiguration()).toThrow();
+  });
+});
