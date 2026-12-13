@@ -11,7 +11,7 @@ export interface SmtpConfiguration {
 }
 
 function getEnvironmentValue(...names: string[]) {
-  return names.map((name) => process.env[name]).find(Boolean);
+  return names.map((name) => process.env[name]?.trim()).find(Boolean);
 }
 
 function getBooleanEnvironmentValue(name: string, fallback: boolean) {
@@ -32,10 +32,13 @@ function getSmtpConfiguration(): SmtpConfiguration | null {
   const host = getEnvironmentValue("EMAIL_SMTP_HOST", "SMTP_HOST");
   const port = getEnvironmentValue("EMAIL_SMTP_PORT", "SMTP_PORT");
   const username = getEnvironmentValue("EMAIL_SMTP_USER", "SMTP_USER");
-  const password = getEnvironmentValue("EMAIL_SMTP_PASSWORD", "SMTP_PASSWORD");
+  const configuredPassword = getEnvironmentValue(
+    "EMAIL_SMTP_PASSWORD",
+    "SMTP_PASSWORD",
+  );
   const from = getEnvironmentValue("EMAIL_FROM", "EMAIL_SMTP_FROM", "SMTP_FROM");
 
-  if (!host && !port && !username && !password && !from) {
+  if (!host && !port && !username && !configuredPassword && !from) {
     if (process.env.NODE_ENV === "production") {
       throw new ServiceError({
         message: "O envio de emails não está configurado.",
@@ -62,7 +65,7 @@ function getSmtpConfiguration(): SmtpConfiguration | null {
     });
   }
 
-  if ((username && !password) || (!username && password)) {
+  if ((username && !configuredPassword) || (!username && configuredPassword)) {
     throw new ServiceError({
       message: "A autenticação SMTP está incompleta.",
       cause: new Error("SMTP_USER and SMTP_PASSWORD must be configured together."),
@@ -89,13 +92,17 @@ function getSmtpConfiguration(): SmtpConfiguration | null {
       });
     }
 
-    if (!username || !password) {
+    if (!username || !configuredPassword) {
       throw new ServiceError({
         message: "A autenticação SMTP é obrigatória em produção.",
         cause: new Error("SMTP credentials are required in production."),
       });
     }
   }
+
+  // Google displays app passwords grouped with spaces, but SMTP authentication
+  // must receive the value without that presentation formatting.
+  const password = normalizeSmtpPassword(host, configuredPassword);
 
   // A porta 1025 (MailHog/Mailpit) normalmente não exige autenticação.
   return {
@@ -127,23 +134,51 @@ async function sendPasswordResetEmail(
 
   logEmailEvent("send_started", requestId);
   try {
-    await transporter.sendMail({
+    const result = await transporter.sendMail({
       from: configuration.from,
       to: recipient,
       subject: "Código para redefinir sua senha do AliveMonitor",
       text: `Seu código de recuperação de senha é ${code}. Ele expira em 15 minutos. Se você não solicitou esta alteração, ignore esta mensagem.`,
     });
+    const accepted = Array.isArray(result?.accepted) ? result.accepted : [];
+    const rejected = Array.isArray(result?.rejected) ? result.rejected : [];
+    const recipientAccepted = accepted.some(
+      (address) =>
+        typeof address === "string" &&
+        address.toLowerCase() === recipient.trim().toLowerCase(),
+    );
+
+    logEmailEvent("smtp_confirmed", requestId, {
+      acceptedCount: accepted.length,
+      rejectedCount: rejected.length,
+      responseCode: getSafeResponseCode(result),
+    });
+
+    // Nodemailer may resolve when a recipient was rejected at the SMTP
+    // envelope stage. Treat that as a failed handoff so the token is rolled back.
+    if (Array.isArray(result?.accepted) && !recipientAccepted) {
+      throw new Error("SMTP rejected the password reset recipient.");
+    }
+
     logEmailEvent("send_succeeded", requestId);
   } catch (cause) {
     logEmailEvent("send_failed", requestId, {
       errorType: cause instanceof Error ? cause.name : "UnknownError",
       errorCode: getSafeErrorCode(cause),
+      responseCode: getSafeResponseCode(cause),
     });
     throw new ServiceError({
       message: "Não foi possível enviar o email de recuperação.",
       cause,
     });
   }
+}
+
+function normalizeSmtpPassword(host: string, password?: string) {
+  if (!password) return password;
+  return /(?:^|\.)gmail\.com$|(?:^|\.)googlemail\.com$/i.test(host)
+    ? password.replace(/\s+/g, "")
+    : password;
 }
 
 function logEmailEvent(event: string, requestId?: string, details = {}) {
@@ -161,6 +196,16 @@ function getSafeErrorCode(error: unknown) {
   const code = error.code;
   return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code)
     ? code
+    : undefined;
+}
+
+function getSafeResponseCode(error: unknown) {
+  if (!error || typeof error !== "object" || !("responseCode" in error)) {
+    return undefined;
+  }
+  const responseCode = error.responseCode;
+  return typeof responseCode === "number" && Number.isInteger(responseCode)
+    ? responseCode
     : undefined;
 }
 

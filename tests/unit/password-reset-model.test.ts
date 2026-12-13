@@ -16,7 +16,7 @@ describe("modelo de recuperação de senha", () => {
   });
 
   it("persiste o hash do código e aplica a janela de expiração/rate limit", async () => {
-    await expect(passwordReset.createForEmail("user@example.com", "hash", 15)).resolves.toBe("created");
+    await expect(passwordReset.createForEmail(" User@Example.COM ", "hash", 15)).resolves.toBe("created");
 
     const queryObject = query.mock.calls[0][0];
     expect(queryObject.text).toContain("INSERT INTO password_reset_tokens");

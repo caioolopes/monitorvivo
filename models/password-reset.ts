@@ -20,6 +20,7 @@ function hashCode(code) {
 // 2. CRIAÇÃO DE TOKEN COM RATE LIMITING (TRANSAÇÃO ATÔMICA VIA CTE)
 // ============================================================================
 async function createForEmail(email, codeHash, expirationMinutes) {
+  const normalizedEmail = normalizeEmail(email);
   // Executa toda a lógica em um único round-trip SQL usando Common Table Expressions (WITH).
   // Isso evita concorrência (race conditions) entre checar se existe e inserir.
   const results = await database.query({
@@ -62,7 +63,7 @@ async function createForEmail(email, codeHash, expirationMinutes) {
         ELSE 'rate_limited'
       END AS status
     ;`,
-    values: [email, codeHash, expirationMinutes],
+    values: [normalizedEmail, codeHash, expirationMinutes],
   });
 
   return results.rows[0].status;
@@ -83,6 +84,7 @@ async function deleteByHash(tokenHash) {
 // 4. CONSUMO DO TOKEN E REDEFINIÇÃO DE SENHA (ATOMICIDADE TOTAL)
 // ============================================================================
 async function consume(email, tokenHash, hashedPassword) {
+  const normalizedEmail = normalizeEmail(email);
   // Executa validação de código, controle de tentativas, troca de senha e
   // invalidação de sessões em uma única operação atômica no banco de dados.
   const results = await database.query({
@@ -139,11 +141,15 @@ async function consume(email, tokenHash, hashedPassword) {
       -- Retorna o ID do usuário se a senha foi alterada com sucesso.
       SELECT id FROM updated_user
     ;`,
-    values: [email, tokenHash, hashedPassword],
+    values: [normalizedEmail, tokenHash, hashedPassword],
   });
 
   // Se rowCount > 0, significa que o token era válido, a senha mudou e as sessões caíram.
   return results.rowCount > 0;
+}
+
+function normalizeEmail(email) {
+  return email.trim().toLowerCase();
 }
 
 const passwordReset = {

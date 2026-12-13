@@ -119,17 +119,14 @@ async function postHandler(request, response) {
     } catch (error) {
       // ROLLBACK: Se o provedor de email (ex: SendGrid, SES) cair ou der erro de rede,
       // apagamos o hash gerado para não deixar um token inutilizável travando o rate limit do usuário.
-      logPasswordResetEvent(requestId, "send_failed");
+      logPasswordResetEvent(requestId, "send_failed", getSafeErrorDetails(error));
       logPasswordResetEvent(requestId, "token_rollback_started");
       try {
         await passwordReset.deleteByHash(codeHash);
         logPasswordResetEvent(requestId, "token_rollback_completed");
       } catch (rollbackError) {
         logPasswordResetEvent(requestId, "token_rollback_failed", {
-          errorType:
-            rollbackError instanceof Error
-              ? rollbackError.name
-              : "UnknownError",
+          ...getSafeErrorDetails(rollbackError),
         });
       }
     }
@@ -170,4 +167,20 @@ function logPasswordResetEvent(requestId, event, details = {}) {
 
 function getErrorType(error) {
   return error instanceof Error ? error.name : "UnknownError";
+}
+
+function getSafeErrorDetails(error) {
+  const errorCode = getSafeErrorCode(error);
+  return {
+    errorType: getErrorType(error),
+    ...(errorCode ? { errorCode } : {}),
+  };
+}
+
+function getSafeErrorCode(error) {
+  if (!error || typeof error !== "object" || !("code" in error)) return undefined;
+  const code = error.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code)
+    ? code
+    : undefined;
 }

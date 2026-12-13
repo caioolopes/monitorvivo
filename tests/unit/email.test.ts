@@ -35,6 +35,49 @@ describe("configuração SMTP", () => {
     });
   });
 
+  it("remove a formatação de espaços da senha de aplicativo do Gmail", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("EMAIL_SMTP_HOST", "smtp.gmail.com");
+    vi.stubEnv("EMAIL_SMTP_PORT", "465");
+    vi.stubEnv("EMAIL_SMTP_USER", "conta@gmail.com");
+    vi.stubEnv("EMAIL_SMTP_PASSWORD", "abcd efgh ijkl mnop");
+    vi.stubEnv("EMAIL_SMTP_SECURE", "true");
+    vi.stubEnv("EMAIL_FROM", "conta@gmail.com");
+    mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
+
+    await email.sendPasswordResetEmail(
+      "user@example.com",
+      "123456",
+      email.getSmtpConfiguration(),
+    );
+
+    expect(mocks.createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auth: { user: "conta@gmail.com", pass: "abcdefghijklmnop" },
+      }),
+    );
+  });
+
+  it("trata uma rejeição SMTP do destinatário como falha", async () => {
+    const configuration = {
+      host: "smtp.example.test",
+      port: 587,
+      secure: false,
+      username: "mailer@example.test",
+      password: "secret",
+      from: "mailer@example.test",
+    };
+    mocks.createTransport.mockReturnValue({
+      sendMail: vi
+        .fn()
+        .mockResolvedValue({ accepted: [], rejected: ["user@example.com"] }),
+    });
+
+    await expect(
+      email.sendPasswordResetEmail("user@example.com", "123456", configuration),
+    ).rejects.toThrow("Não foi possível enviar o email de recuperação.");
+  });
+
   it("não envia credenciais ao frontend e usa autenticação no Nodemailer", async () => {
     const configuration = {
       host: "smtp.gmail.com",
