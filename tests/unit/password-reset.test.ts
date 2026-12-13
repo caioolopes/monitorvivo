@@ -33,6 +33,7 @@ vi.mock("../../models/password", () => ({
 
 import forgotPassword from "../../pages/api/v1/password/forgot";
 import resetPassword from "../../pages/api/v1/password/reset";
+import { ServiceError } from "../../infra/errors";
 
 interface MockRequest {
   method: string;
@@ -78,7 +79,7 @@ describe("Recuperação de senha", () => {
     vi.stubEnv("NODE_ENV", "development");
     mocks.getSmtpConfiguration.mockReturnValue(null);
     mocks.hashCode.mockReturnValue("hashed-code");
-    mocks.createForEmail.mockResolvedValue(true);
+    mocks.createForEmail.mockResolvedValue("created");
     mocks.hashPassword.mockResolvedValue("hashed-password");
     mocks.consume.mockResolvedValue(true);
   });
@@ -92,7 +93,7 @@ describe("Recuperação de senha", () => {
     mocks.getSmtpConfiguration.mockReturnValue(smtpConfiguration);
 
     const response = await callRoute(forgotPassword, {
-      email: "pessoa@example.test",
+      email: "  Pessoa@Example.Test  ",
     });
     const responseBody = response.body as Record<string, unknown>;
 
@@ -112,7 +113,7 @@ describe("Recuperação de senha", () => {
   });
 
   it("responde genericamente quando o email não corresponde a uma conta", async () => {
-    mocks.createForEmail.mockResolvedValue(false);
+    mocks.createForEmail.mockResolvedValue("user_not_found");
 
     const response = await callRoute(forgotPassword, {
       email: "ausente@example.test",
@@ -121,6 +122,36 @@ describe("Recuperação de senha", () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).not.toHaveProperty("developmentCode");
     expect(mocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("mantém resposta genérica e não envia quando o limite está ativo", async () => {
+    mocks.createForEmail.mockResolvedValue("rate_limited");
+
+    const response = await callRoute(forgotPassword, {
+      email: "pessoa@example.test",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).not.toHaveProperty("developmentCode");
+    expect(mocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+
+  it("remove o token e mantém resposta genérica quando o envio SMTP falha", async () => {
+    mocks.getSmtpConfiguration.mockReturnValue({ host: "smtp.example.test" });
+    mocks.sendPasswordResetEmail.mockRejectedValue(
+      new ServiceError({ message: "SMTP failure" }),
+    );
+
+    const response = await callRoute(forgotPassword, {
+      email: "pessoa@example.test",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toEqual({
+      message:
+        "Se o email estiver cadastrado, enviaremos as instruções para redefinir sua senha.",
+    });
+    expect(mocks.deleteByHash).toHaveBeenCalledWith("hashed-code");
   });
 
   it("rejeita emails inválidos antes de criar código", async () => {

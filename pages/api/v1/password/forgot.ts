@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { createRouter } from "next-connect";
 import controller from "../../../../infra/controller";
 import email from "../../../../infra/email";
@@ -27,7 +27,13 @@ export default router.handler(controller.errorHandlers);
 // HANDLER PRINCIPAL (FLUXO DE SOLICITAÇÃO DE RECUPERAÇÃO)
 // ============================================================================
 async function postHandler(request, response) {
-  const emailAddress = request.body?.email;
+  const requestId = randomUUID();
+  const suppliedEmail = request.body?.email;
+  const emailAddress =
+    typeof suppliedEmail === "string"
+      ? suppliedEmail.trim().toLowerCase()
+      : suppliedEmail;
+  logPasswordResetEvent(requestId, "request_received");
 
   // 1. VALIDAÇÃO DE ENTRADA (FAIL FAST)
   // Checa se o campo é uma string e bate com uma regex simples de formato de email (x@y.z).
@@ -35,51 +41,97 @@ async function postHandler(request, response) {
     typeof emailAddress !== "string" ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress)
   ) {
+    logPasswordResetEvent(requestId, "input_rejected", { reason: "invalid_email" });
     throw new ValidationError({
       message: "Informe um email válido.",
       action: "Confira o endereço e tente novamente.",
       cause: new Error("Invalid email address."),
     });
   }
+  logPasswordResetEvent(requestId, "input_validated");
 
   // 2. VERIFICAÇÃO PREVENTIVA DO PROVEDOR DE EMAIL (SMTP)
   // Checa se as variáveis de SMTP estão configuradas ANTES de tocar no banco de dados.
   // Isso evita side-effects: se o SMTP estiver quebrado em produção, lança erro imediatamente
   // sem gerar tokens órfãos ou dar falsas expectativas de envio.
-  const smtpConfiguration = email.getSmtpConfiguration();
+  let smtpConfiguration;
+  try {
+    smtpConfiguration = email.getSmtpConfiguration();
+  } catch (error) {
+    logPasswordResetEvent(requestId, "smtp_configuration_failed", {
+      errorType: getErrorType(error),
+    });
+    throw error;
+  }
+  logPasswordResetEvent(requestId, "smtp_configuration_checked", {
+    configured: Boolean(smtpConfiguration),
+  });
 
   // 3. GERAÇÃO CRIPTOGRAFICAMENTE SEGURA DO CÓDIGO
   // randomInt gera números pseudoaleatórios seguros (CSPRNG) entre 0 e 999999.
   // .padStart(6, "0") garante que números menores (ex: 42) virem strings de 6 dígitos ("000042").
-  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  let code;
+  let codeHash;
+  try {
+    code = randomInt(0, 1_000_000).toString().padStart(6, "0");
 
-  // Cria o hash HMAC com a chave da aplicação para salvar no banco em vez do texto puro.
-  const codeHash = passwordReset.hashCode(code);
+    // Cria o hash HMAC com a chave da aplicação para salvar no banco em vez do texto puro.
+    codeHash = passwordReset.hashCode(code);
+  } catch (error) {
+    logPasswordResetEvent(requestId, "code_generation_failed", {
+      errorType: getErrorType(error),
+    });
+    throw error;
+  }
+  logPasswordResetEvent(requestId, "code_generated");
 
   // 4. PERSISTÊNCIA E RATE LIMITING NO BANCO
   // Cria o token no banco. Retornará:
   // - true: se o usuário existe, não violou o rate limit de 1 min e o token foi salvo.
   // - false: se o usuário NÃO existe OU se tentou pedir outro código antes de 1 minuto.
-  const tokenCreated = await passwordReset.createForEmail(
-    emailAddress,
-    codeHash,
-    CODE_EXPIRATION_IN_MINUTES,
-  );
+  let tokenStatus;
+  try {
+    tokenStatus = await passwordReset.createForEmail(
+      emailAddress,
+      codeHash,
+      CODE_EXPIRATION_IN_MINUTES,
+    );
+  } catch (error) {
+    logPasswordResetEvent(requestId, "persistence_failed", {
+      errorType: getErrorType(error),
+    });
+    throw error;
+  }
+  logPasswordResetEvent(requestId, "persistence_completed", {
+    outcome: tokenStatus,
+  });
 
   // 5. DISPARO DO EMAIL COM ROLLBACK EM CASO DE FALHA
   // Só tenta disparar se o token realmente foi gravado no banco E o SMTP estiver configurado.
-  if (tokenCreated && smtpConfiguration) {
+  if (tokenStatus === "created" && smtpConfiguration) {
     try {
       await email.sendPasswordResetEmail(
         emailAddress,
         code,
         smtpConfiguration,
+        requestId,
       );
     } catch (error) {
       // ROLLBACK: Se o provedor de email (ex: SendGrid, SES) cair ou der erro de rede,
       // apagamos o hash gerado para não deixar um token inutilizável travando o rate limit do usuário.
-      await passwordReset.deleteByHash(codeHash);
-      throw error;
+      logPasswordResetEvent(requestId, "send_failed");
+      logPasswordResetEvent(requestId, "token_rollback_started");
+      try {
+        await passwordReset.deleteByHash(codeHash);
+        logPasswordResetEvent(requestId, "token_rollback_completed");
+      } catch (rollbackError) {
+        logPasswordResetEvent(requestId, "token_rollback_failed", {
+          errorType:
+            rollbackError instanceof Error
+              ? rollbackError.name
+              : "UnknownError",
+        });
+      }
     }
   }
 
@@ -93,10 +145,29 @@ async function postHandler(request, response) {
   // 7. FACILITADOR PARA DESENVOLVIMENTO LOCAL / TESTES
   // Se estiver em ambiente local (desenvolvimento/testes) e sem SMTP configurado,
   // devolve o código gerado no próprio corpo da resposta HTTP, permitindo testar o fluxo de ponta a ponta.
-  if (tokenCreated && !smtpConfiguration && process.env.NODE_ENV !== "production") {
+  if (
+    tokenStatus === "created" &&
+    !smtpConfiguration &&
+    process.env.NODE_ENV !== "production"
+  ) {
     responseBody["developmentCode"] = code;
   }
 
+  logPasswordResetEvent(requestId, "response_sent", { statusCode: 200 });
   // Retorna HTTP 200 genérico informando sucesso da solicitação.
   return response.status(200).json(responseBody);
+}
+
+function logPasswordResetEvent(requestId, event, details = {}) {
+  console.info(
+    JSON.stringify({
+      event: `password_reset.${event}`,
+      requestId,
+      ...details,
+    }),
+  );
+}
+
+function getErrorType(error) {
+  return error instanceof Error ? error.name : "UnknownError";
 }

@@ -114,6 +114,7 @@ async function sendPasswordResetEmail(
   recipient: string,
   code: string,
   configuration: SmtpConfiguration,
+  requestId?: string,
 ) {
   const transporter = nodemailer.createTransport({
     host: configuration.host,
@@ -124,6 +125,7 @@ async function sendPasswordResetEmail(
       : {}),
   });
 
+  logEmailEvent("send_started", requestId);
   try {
     await transporter.sendMail({
       from: configuration.from,
@@ -131,12 +133,35 @@ async function sendPasswordResetEmail(
       subject: "Código para redefinir sua senha do AliveMonitor",
       text: `Seu código de recuperação de senha é ${code}. Ele expira em 15 minutos. Se você não solicitou esta alteração, ignore esta mensagem.`,
     });
+    logEmailEvent("send_succeeded", requestId);
   } catch (cause) {
+    logEmailEvent("send_failed", requestId, {
+      errorType: cause instanceof Error ? cause.name : "UnknownError",
+      errorCode: getSafeErrorCode(cause),
+    });
     throw new ServiceError({
       message: "Não foi possível enviar o email de recuperação.",
       cause,
     });
   }
+}
+
+function logEmailEvent(event: string, requestId?: string, details = {}) {
+  console.info(
+    JSON.stringify({
+      event: `password_reset.email.${event}`,
+      ...(requestId ? { requestId } : {}),
+      ...details,
+    }),
+  );
+}
+
+function getSafeErrorCode(error: unknown) {
+  if (!error || typeof error !== "object" || !("code" in error)) return undefined;
+  const code = error.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code)
+    ? code
+    : undefined;
 }
 
 const email = {

@@ -55,13 +55,17 @@ async function createForEmail(email, codeHash, expirationMinutes) {
         WHERE NOT EXISTS (SELECT 1 FROM recent_request)
         RETURNING id
       )
-      -- Retorna true se o token foi efetivamente inserido, ou false se foi bloqueado pelo rate limit
-      SELECT EXISTS (SELECT 1 FROM created_token) AS created
+      -- Retorna o resultado interno sem alterar a resposta pública da rota.
+      SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM created_token) THEN 'created'
+        WHEN NOT EXISTS (SELECT 1 FROM target_user) THEN 'user_not_found'
+        ELSE 'rate_limited'
+      END AS status
     ;`,
     values: [email, codeHash, expirationMinutes],
   });
 
-  return results.rows[0].created;
+  return results.rows[0].status;
 }
 
 // ============================================================================
